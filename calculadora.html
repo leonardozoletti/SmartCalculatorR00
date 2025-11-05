@@ -1,0 +1,1388 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Simulador de Consumo – Casa inteira Avançado</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+* {font-family: 'Inter', system-ui, -apple-system, sans-serif;}
+:root{--bg:#0f172a;--card:rgba(255,255,255,0.04);--accent:#ffd866;}
+body{background:linear-gradient(135deg,#0b1220,#0f172a 25%, #1e1b4b 50%, #0f172a 75%, #0b1220);background-size: 400% 400%;animation: gradientShift 20s ease infinite;color:#e6eef8;}
+@keyframes gradientShift {0%, 100% { background-position: 0% 50%; }50% { background-position: 100% 50%; }}
+.glass{background:rgba(255,255,255,0.05);backdrop-filter:blur(12px);border: 1px solid rgba(255,255,255,0.1);box-shadow: 0 8px 32px rgba(0,0,0,0.1);}
+.card-hover{transition:transform .3s cubic-bezier(0.23, 1, 0.32, 1), box-shadow .3s, background .3s;}
+.card-hover:hover{transform:translateY(-8px);box-shadow:0 20px 60px rgba(2,6,23,0.5);background:rgba(255,255,255,0.08);}
+input.editable{background:rgba(255,255,255,0.08);border:1px solid rgba(255,216,102,0.3);border-radius:8px;padding:8px 10px;color:#e6eef8;width:100%;transition: all 0.3s ease;}
+input.editable:focus{outline:none;box-shadow:0 0 0 3px rgba(250,204,21,0.3);border-color:rgba(250,204,21,0.7);background:rgba(255,255,255,0.14);transform: scale(1.02);}
+#tarifa{width:150px;padding:8px 12px;border-radius:8px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,216,102,0.3);color:#e6eef8;transition: all 0.3s ease;font-weight: 600;}
+#tarifa:focus{outline:none;box-shadow:0 0 0 3px rgba(250,204,21,0.3);border-color:rgba(250,204,21,0.7);background:rgba(255,255,255,0.14);}
+canvas{background:rgba(255,255,255,0.02);border-radius:16px;padding: 12px;}
+.btn-small{padding:.6rem 1rem;font-size:.875rem;cursor:pointer;border-radius: 10px;font-weight: 600;transition: all 0.3s cubic-bezier(0.23, 1, 0.32, 1);border: 1px solid transparent;}
+.btn-small:hover {transform: translateY(-2px);box-shadow: 0 8px 20px rgba(0,0,0,0.3);}
+.btn-small:active {transform: translateY(0);}
+.table-input{background:rgba(15,23,42,0.6);border:1px solid rgba(255,255,255,0.15);color:inherit;padding:6px 8px;text-align:center;border-radius:6px;transition: all 0.2s ease;}
+.table-input.nome{text-align:left;}
+.table-input[type="number"]{width:70px;}
+.table-input:focus{outline:none;border-color:rgba(250,204,21,0.5);background:rgba(15,23,42,0.8);box-shadow: 0 0 0 2px rgba(250,204,21,0.2);}
+.kwh{color:#10b981;font-weight:600;font-size: 0.95rem;}
+#tableAparelhos td{text-align:center;vertical-align:middle;padding: 12px 8px;}
+#tableAparelhos thead th {padding: 12px 8px;font-weight: 700;letter-spacing: 0.5px;}
+#tableAparelhos tbody tr {transition: background 0.2s ease;}
+#tableAparelhos tbody tr:hover {background: rgba(255,255,255,0.04);}
+#graficoGeral,#graficoBarras{height:400px !important;}
+@media (max-width:900px){#graficoGeral,#graficoBarras{height:300px !important;}}
+.no-print{display:block;}
+.room-btn {position: relative;overflow: hidden;}
+.room-btn::before {content: '';position: absolute;top: 50%;left: 50%;width: 0;height: 0;border-radius: 50%;background: rgba(250, 204, 21, 0.2);transform: translate(-50%, -50%);transition: width 0.4s, height 0.4s;}
+.room-btn:hover::before {width: 200px;height: 200px;}
+.room-btn span {position: relative;z-index: 1;}
+.preset-item {background: rgba(255,255,255,0.03);border: 1px solid rgba(255,255,255,0.1);border-radius: 8px;padding: 10px;transition: all 0.3s ease;}
+.preset-item:hover {background: rgba(255,255,255,0.06);border-color: rgba(250,204,21,0.3);transform: translateX(4px);}
+nav {backdrop-filter: blur(20px);border-bottom: 1px solid rgba(255,255,255,0.1);}
+nav a {position: relative;transition: color 0.3s ease;cursor:pointer;}
+nav a::after {content: '';position: absolute;bottom: -4px;left: 0;width: 0;height: 2px;background: #facc15;transition: width 0.3s ease;}
+nav a:hover::after {width: 100%;}
+.stat-value {font-size: 1.5rem;font-weight: 800;background: linear-gradient(135deg, #10b981, #34d399);-webkit-background-clip: text;-webkit-text-fill-color: transparent;background-clip: text;}
+.lightning {animation: lightning-flash 2s ease-in-out infinite;}
+@keyframes lightning-flash {0%, 100% { opacity: 1; }50% { opacity: 0.7; }}
+.badge {display: inline-flex;align-items: center;gap: 6px;padding: 6px 12px;border-radius: 20px;font-size: 0.75rem;font-weight: 600;border: 1px solid;}
+.badge-info {background: rgba(59, 130, 246, 0.1);border-color: rgba(59, 130, 246, 0.3);color: #3b82f6;}
+@keyframes float {0%, 100% { transform: translateY(0); }50% { transform: translateY(-6px); }}
+.float-icon {animation: float 3s ease-in-out infinite;}
+.section-header {display: flex;align-items: center;gap: 12px;margin-bottom: 16px;}
+.section-header .icon {font-size: 1.75rem;filter: drop-shadow(0 0 10px rgba(250, 204, 21, 0.5));}
+.glow {box-shadow: 0 0 30px rgba(250, 204, 21, 0.2);}
+* {scroll-behavior: smooth;}
+.btn-gradient-amber {background: linear-gradient(135deg, #fbbf24, #f59e0b);color: #0f172a;border: 1px solid rgba(251, 191, 36, 0.5);}
+.btn-gradient-amber:hover {background: linear-gradient(135deg, #f59e0b, #fbbf24);box-shadow: 0 8px 25px rgba(251, 191, 36, 0.4);}
+.btn-gradient-emerald {background: linear-gradient(135deg, #10b981, #059669);color: white;}
+.btn-gradient-emerald:hover {background: linear-gradient(135deg, #059669, #10b981);box-shadow: 0 8px 25px rgba(16, 185, 129, 0.4);}
+.btn-gradient-indigo {background: linear-gradient(135deg, #6366f1, #4f46e5);color: white;}
+.btn-gradient-indigo:hover {background: linear-gradient(135deg, #4f46e5, #6366f1);}
+.btn-gradient-rose {background: linear-gradient(135deg, #f43f5e, #e11d48);color: white;}
+.btn-gradient-rose:hover {background: linear-gradient(135deg, #e11d48, #f43f5e);}
+.btn-gradient-blue {background: linear-gradient(135deg, #3b82f6, #2563eb);color: white;}
+.btn-gradient-blue:hover {background: linear-gradient(135deg, #2563eb, #3b82f6);}
+.tab-content{display:none;}
+.tab-content.active{display:block;}
+#graficoRelatorioPizza,
+#graficoRelatorioBarras {
+  width: 100% !important;
+  height: 320px !important;
+  display: block;
+}
+#relatorio .grid.md\:grid-cols-2 {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)) !important;
+  gap: 24px !important;
+  align-items: start !important;
+}
+
+@keyframes slide-in {
+  from {
+    transform: translateX(400px);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+.animate-slide-in {
+  animation: slide-in 0.3s ease-out;
+}
+
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.7);
+  backdrop-filter: blur(4px);
+  z-index: 999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: fadeIn 0.2s ease-out;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.modal-content {
+  background: #1e293b;
+  border-radius: 16px;
+  padding: 2rem;
+  max-width: 600px;
+  width: 90%;
+  max-height: 80vh;
+  overflow-y: auto;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+  animation: scaleIn 0.3s ease-out;
+}
+
+@keyframes scaleIn {
+  from {
+    transform: scale(0.9);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.progress-bar {
+  height: 8px;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 4px;
+  overflow: hidden;
+  position: relative;
+}
+
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #10b981, #34d399);
+  border-radius: 4px;
+  transition: width 0.5s ease;
+}
+
+.progress-fill.danger {
+  background: linear-gradient(90deg, #ef4444, #f87171);
+}
+
+#presetsList {
+  max-height: 280px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(250, 204, 21, 0.3) rgba(255, 255, 255, 0.1);
+}
+
+#presetsList::-webkit-scrollbar {
+  width: 6px;
+}
+
+#presetsList::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 3px;
+}
+
+#presetsList::-webkit-scrollbar-thumb {
+  background: rgba(250, 204, 21, 0.3);
+  border-radius: 3px;
+}
+
+#presetsList::-webkit-scrollbar-thumb:hover {
+  background: rgba(250, 204, 21, 0.5);
+}
+</style>
+</head>
+<body>
+<div class="max-w-7xl mx-auto p-6">
+<nav class="flex items-center justify-between mb-8 glass p-5 rounded-xl sticky top-4 z-50">
+  <div class="flex items-center gap-3">
+    <h1 class="text-xl font-bold text-amber-400 lightning flex items-center gap-2">
+      <span class="text-2xl">⚡</span> Simulador de Consumo
+    </h1>
+    <span class="badge badge-info">Avançado v2.0</span>
+  </div>
+  <div class="flex items-center gap-6 text-sm font-medium no-print">
+    <a href="index.html" class="hover:text-amber-400">🏠 Início</a>
+    <a href="#" class="text-amber-400 font-semibold">⚙️ Calculadora</a>
+    <a href="instrucoes.html" class="hover:text-amber-400">📘 Instruções</a>
+    <a href="dicas.html" class="hover:text-amber-400">💡 Dicas</a>
+  </div>
+</nav>
+
+<div id="calculadora" class="tab-content active">
+<header class="flex flex-col md:flex-row items-start justify-between mb-8 gap-4">
+  <div>
+    <h2 class="text-3xl font-extrabold mb-2 bg-gradient-to-r from-amber-400 to-yellow-500 bg-clip-text text-transparent">
+      Simulador de Consumo – Casa inteira
+    </h2>
+    <p class="text-slate-300 mt-2 text-lg">Selecione um cômodo, ajuste aparelhos e veja impacto em kWh e em R$.</p>
+  </div>
+  <div class="text-right no-print">
+    <div class="text-sm text-slate-400 mb-2 font-medium">💰 Tarifa (R$/kWh)</div>
+    <div class="flex items-center gap-3">
+      <input id="tarifa" type="number" step="0.001" value="0.970" />
+      <button id="gerarPDF" class="btn-small btn-gradient-emerald flex items-center gap-2">
+        <span>📄</span> Gerar PDF
+      </button>
+    </div>
+  </div>
+</header>
+<!-- Botões de cômodos e ações no mesmo nível -->
+<div class="mb-8 flex flex-wrap items-center justify-between gap-3 no-print">
+  <div class="flex flex-wrap gap-3">
+    <button class="room-btn btn-small bg-slate-700 hover:bg-slate-600" data-room="Sala">
+      <span>🛋️ Sala</span>
+    </button>
+    <button class="room-btn btn-small bg-slate-700 hover:bg-slate-600" data-room="Quarto">
+      <span>🛏️ Quartos</span>
+    </button>
+    <button class="room-btn btn-small bg-slate-700 hover:bg-slate-600" data-room="Cozinha">
+      <span>🍳 Cozinha</span>
+    </button>
+    <button class="room-btn btn-small bg-slate-700 hover:bg-slate-600" data-room="Banheiro">
+      <span>🚿 Banheiros</span>
+    </button>
+    <button class="room-btn btn-small bg-slate-700 hover:bg-slate-600" data-room="Lavanderia">
+      <span>👕 Lavanderia</span>
+    </button>
+  </div>
+  
+  <div class="flex flex-wrap gap-3">
+    <button id="btnDefinirMeta" class="btn-small btn-gradient-amber flex items-center gap-2">
+      <span>🎯</span> Definir Meta
+    </button>
+    <button id="btnVerRelatorio" class="btn-small btn-gradient-indigo flex items-center gap-2">
+      <span>📊</span> Ver Relatório Geral
+    </button>
+    <button id="btnHistoricoNav" class="btn-small btn-gradient-indigo flex items-center gap-2">
+      <span>📅</span> Histórico
+    </button>
+  </div>
+</div>
+
+<!-- CARD DA META AQUI (embaixo dos botões de cômodo) -->
+<div id="metaContainerCalc" style="display:none;" class="mb-8"></div>
+
+<section class="grid md:grid-cols-2 gap-6 mb-8">
+  <div class="p-6 glass rounded-2xl card-hover">
+    <div class="section-header">
+      <span class="icon float-icon">📦</span>
+      <h3 id="roomTitle" class="font-bold text-xl text-amber-400">Sala</h3>
+    </div>
+    <p class="text-sm text-slate-400 mb-4">Itens pré-definidos – clique em <em>Importar</em> para adicionar.</p>
+    <div id="presetsList" class="space-y-2 mb-5"></div>
+    <div class="flex gap-3 flex-wrap">
+      <button id="btnAddManual" class="btn-small btn-gradient-indigo">➕ Adicionar manual</button>
+      <button id="btnClearRoom" class="btn-small btn-gradient-rose">🗑️ Limpar</button>
+      <button id="btnSaveRoom" class="btn-small bg-slate-700 hover:bg-slate-600">💾 Salvar</button>
+    </div>
+  </div>
+
+  <div class="p-6 glass rounded-2xl card-hover glow">
+    <div class="section-header">
+      <span class="icon float-icon">📊</span>
+      <h4 class="font-bold text-xl text-slate-100">Resumo do ambiente</h4>
+    </div>
+    <div class="space-y-4 text-sm">
+      <div class="flex justify-between items-center p-3 bg-slate-800/40 rounded-lg">
+        <span class="text-slate-300">⚡ Consumo total</span>
+        <strong id="consumoTotal" class="stat-value">0,00 kWh</strong>
+      </div>
+      <div class="flex justify-between items-center p-3 bg-slate-800/40 rounded-lg">
+        <span class="text-slate-300">💵 Custo estimado</span>
+        <strong id="custoTotal" class="text-xl font-bold text-amber-400">R$ 0,00</strong>
+      </div>
+      <div class="flex justify-between items-center p-3 bg-slate-800/40 rounded-lg">
+        <span class="text-slate-300">🔌 Aparelhos</span>
+        <strong id="qtdAparelhos" class="text-xl font-bold text-blue-400">0</strong>
+      </div>
+      <div class="flex justify-between items-center p-3 bg-slate-800/40 rounded-lg">
+        <span class="text-slate-300">🕗 Horas médias/dia</span>
+        <strong id="horasMedia" class="text-xl font-bold text-purple-400">0</strong>
+      </div>
+    </div>
+    <div class="mt-5 p-3 bg-blue-900/20 border border-blue-500/30 rounded-lg">
+      <p class="text-slate-300 text-xs flex items-center gap-2">
+        <span>💾</span> Dados salvos localmente no navegador.
+      </p>
+    </div>
+  </div>
+</section>
+
+<section class="p-6 glass rounded-2xl card-hover mb-8">
+<div class="flex items-center justify-between mb-4">
+  <div class="section-header mb-0">
+    <span class="icon float-icon">📋</span>
+    <h3 class="font-bold text-xl text-amber-400">Tabela de Aparelhos</h3>
+  </div>
+  <button id="btnExportCsv" class="">
+    
+  </button>
+</div>
+<div class="overflow-x-auto">
+<table id="tableAparelhos" class="min-w-full text-sm mt-4">
+<thead class="text-slate-300 text-left text-xs uppercase border-b border-slate-700">
+<tr>
+<th class="pb-3">🏷️ Nome</th>
+<th class="pb-3">⚡ Potência (W)</th>
+<th class="pb-3">#️⃣ Quantidade</th>
+<th class="pb-3">🕗 Horas/dia</th>
+<th class="pb-3">⏳ Minutos/dia</th>
+<th class="pb-3">💚 kWh/mês</th>
+<th class="pb-3">🔧 Ações</th>
+</tr>
+</thead>
+<tbody id="tbody" class="align-top"></tbody>
+</table>
+</div>
+</section>
+
+<section class="p-6 glass rounded-2xl card-hover mb-8 grid md:grid-cols-2 gap-6">
+<div>
+  <div class="section-header">
+    <span class="icon float-icon">🥧</span>
+    <h4 id="chartTitle" class="font-bold text-lg text-amber-400">Gráfico de Pizza (kWh/mês)</h4>
+  </div>
+  <canvas id="graficoGeral"></canvas>
+</div>
+<div>
+  <div class="flex items-center justify-between mb-4">
+    <div class="section-header mb-0">
+      <span class="icon float-icon">📊</span>
+      <h4 id="chartBarTitle" class="font-bold text-lg text-amber-400">Gráfico de Barras (kWh/mês)</h4>
+    </div>
+    <button id="btnToggleGraph" class="btn-small btn-gradient-emerald text-xs">
+      📊 Modo: kWh
+    </button>
+  </div>
+  <canvas id="graficoBarras"></canvas>
+</div>
+</section>
+</div>
+<!-- RELATÓRIO GERAL -->
+<div id="relatorio" class="tab-content">
+<header class="mb-8">
+  <div class="flex items-center justify-between">
+    <div>
+      <h2 class="text-3xl font-extrabold mb-2 bg-gradient-to-r from-amber-400 to-yellow-500 bg-clip-text text-transparent">
+        📊 Relatório Geral - Toda a Casa
+      </h2>
+      <p class="text-slate-300 mt-2 text-lg">Visão consolidada do consumo de energia de todos os cômodos</p>
+    </div>
+    <div class="flex gap-3">
+      <button id="btnHistorico" class="btn-small btn-gradient-indigo flex items-center gap-2">
+        <span>📅</span> Histórico
+      </button>
+      <button id="btnVoltarCalc" class="btn-small bg-slate-700 hover:bg-slate-600 flex items-center gap-2">
+        <span>⬅️</span> Voltar
+      </button>
+    </div>
+  </div>
+</header>
+
+<!-- CONTAINER PARA META (extensa) -->
+<div id="metaContainer" style="display:none;" class="mb-8"></div>
+
+<section class="grid md:grid-cols-4 gap-4 mb-8">
+  <div class="p-6 glass rounded-2xl card-hover text-center">
+    <div class="text-4xl mb-3">⚡</div>
+    <div class="text-sm text-slate-400 mb-2">Consumo Total</div>
+    <div id="relatorioConsumoTotal" class="stat-value text-2xl">0,00 kWh</div>
+  </div>
+  <div class="p-6 glass rounded-2xl card-hover text-center">
+    <div class="text-4xl mb-3">💰</div>
+    <div class="text-sm text-slate-400 mb-2">Custo Total</div>
+    <div id="relatorioCustoTotal" class="text-2xl font-bold text-amber-400">R$ 0,00</div>
+  </div>
+  <div class="p-6 glass rounded-2xl card-hover text-center">
+    <div class="text-4xl mb-3">🏠</div>
+    <div class="text-sm text-slate-400 mb-2">Cômodos</div>
+    <div id="relatorioComodos" class="text-2xl font-bold text-blue-400">5</div>
+  </div>
+  <div class="p-6 glass rounded-2xl card-hover text-center">
+    <div class="text-4xl mb-3">🔌</div>
+    <div class="text-sm text-slate-400 mb-2">Total de Aparelhos</div>
+    <div id="relatorioAparelhos" class="text-2xl font-bold text-purple-400">0</div>
+  </div>
+</section>
+
+<section class="p-6 glass rounded-2xl card-hover mb-8">
+  <div class="section-header">
+    <span class="icon float-icon">📊</span>
+    <h3 class="font-bold text-xl text-amber-400">Consumo por Cômodo</h3>
+  </div>
+  <div class="overflow-x-auto">
+    <table class="min-w-full text-sm mt-4" id="tabelaRelatorio">
+      <thead class="text-slate-300 text-left text-xs uppercase border-b border-slate-700">
+        <tr>
+          <th class="pb-3 px-4">🏠 Cômodo</th>
+          <th class="pb-3 px-4 text-right">⚡ kWh/mês</th>
+          <th class="pb-3 px-4 text-right">💰 R$/mês</th>
+          <th class="pb-3 px-4 text-right">📊 % do Total</th>
+          <th class="pb-3 px-4 text-center">🔌 Aparelhos</th>
+        </tr>
+      </thead>
+      <tbody id="tbodyRelatorio"></tbody>
+    </table>
+  </div>
+</section>
+
+<section class="p-6 glass rounded-2xl card-hover mb-8">
+  <div class="section-header">
+    <span class="icon float-icon">📈</span>
+    <h3 class="font-bold text-xl text-amber-400">Análise Visual de Consumo</h3>
+  </div>
+  <div class="grid md:grid-cols-2 gap-6">
+    <div>
+      <h4 class="text-center text-sm text-slate-400 mb-4 font-semibold">Distribuição por Cômodo - Pizza (kWh)</h4>
+      <canvas id="graficoRelatorioPizza" style="height:350px !important;"></canvas>
+    </div>
+    <div>
+      <h4 class="text-center text-sm text-slate-400 mb-4 font-semibold">Comparativo por Cômodo - Barras (kWh)</h4>
+      <canvas id="graficoRelatorioBarras" style="height:350px !important;"></canvas>
+    </div>
+  </div>
+</section>
+
+<section class="p-6 glass rounded-2xl card-hover mb-8">
+  <div class="section-header">
+    <span class="icon float-icon">🔥</span>
+    <h3 class="font-bold text-xl text-amber-400">Top 10 Aparelhos - Maior Consumo</h3>
+  </div>
+  <div class="overflow-x-auto">
+    <table class="min-w-full text-sm mt-4">
+      <thead class="text-slate-300 text-left text-xs uppercase border-b border-slate-700">
+        <tr>
+          <th class="pb-3 px-4">Posição</th>
+          <th class="pb-3 px-4">🏷️ Aparelho</th>
+          <th class="pb-3 px-4">🏠 Cômodo</th>
+          <th class="pb-3 px-4 text-right">⚡ Potência (W)</th>
+          <th class="pb-3 px-4 text-right">🕗 Horas/dia</th>
+          <th class="pb-3 px-4 text-right">💚 kWh/mês</th>
+          <th class="pb-3 px-4 text-right">💰 R$/mês</th>
+        </tr>
+      </thead>
+      <tbody id="tbodyTop10"></tbody>
+    </table>
+  </div>
+</section>
+
+<div class="flex justify-center gap-4 mb-8">
+  <button id="btnGerarPDFRelatorio" class="btn-small btn-gradient-emerald flex items-center gap-2">
+    <span>📄</span> Gerar PDF Executivo
+  </button>
+  <button id="btnExportRelatorioCSV" class="btn-small btn-gradient-amber flex items-center gap-2">
+    <span>📥</span> Exportar CSV Detalhado
+  </button>
+</div>
+</div>
+
+<footer class="text-sm text-slate-400 text-center py-4 border-t border-slate-700/50">
+  <p class="mb-1">⚡ Desenvolvido por Eletromagnéticos – 2025</p>
+  <p class="text-xs text-slate-500">Ferramenta educativa para simulação de consumo energético</p>
+</footer>
+
+</div>
+
+<template id="rowTemplate">
+<tr class="border-t border-slate-700/30">
+<td class="py-3"><input class="nome table-input editable" placeholder="Nome do aparelho" /></td>
+<td class="py-3"><input class="potencia table-input editable" type="number" step="1" placeholder="60" /></td>
+<td class="py-3"><input class="qtd table-input editable" type="number" step="1" placeholder="1" /></td>
+<td class="py-3"><input class="horas table-input editable" type="number" step="1" placeholder="0" /></td>
+<td class="py-3"><input class="minutos table-input editable" type="number" step="1" placeholder="0" /></td>
+<td class="py-3"><span class="kwh">0,00</span></td>
+<td class="py-3">
+  <button class="remover btn-small btn-gradient-rose">🗑️ Remover</button>
+</td>
+</tr>
+</template>
+
+<!-- Importar arquivos externos -->
+<script src="csv-export.js"></script>
+<script src="pdf-export.js"></script>
+
+<script>
+// ============================================
+// DADOS E CONFIGURAÇÕES
+// ============================================
+const PRESETS = {
+'Sala': [
+{name:'TV LED 55"', w:120, h:0, m:0, q:0},
+{name:'Ar-condicionado 12k BTU', w:1000, h:0, m:0, q:0},
+{name:'Ventilador', w:60, h:0, m:0, q:0},
+{name:'Lâmpada LED', w:24, h:0, m:0, q:0}
+],
+'Quarto': [
+{name:'Lâmpada LED', w:24, h:0, m:0, q:0},
+{name:'Ventilador', w:60, h:0, m:0, q:0},
+{name:'TV 32"', w:80, h:0, m:0, q:0},
+{name:'Carregador (celular)', w:25, h:0, m:0, q:0},
+{name:'Computador desktop', w:300, h:0, m:0, q:0},
+{name:'Monitor', w:40, h:0, m:0, q:0},
+{name:'Impressora', w:100, h:0, m:0, q:0}
+],
+'Cozinha': [
+{name:'Geladeira (média)', w:250, h:0, m:0, q:0},
+{name:'Micro-ondas', w:1500, h:0, m:0, q:0},
+{name:'Forno elétrico', w:1500, h:0, m:0, q:0},
+{name:'Cooktop', w:2000, h:0, m:0, q:0},
+{name:'Lâmpada LED', w:12, h:0, m:0, q:0}
+],
+'Banheiro': [
+{name:'Chuveiro (elétrico)', w:5500, h:0, m:0, q:0},
+{name:'Secador de cabelo', w:1200, h:0, m:0, q:0},
+{name:'Lâmpada LED', w:12, h:0, m:0, q:0}
+],
+'Lavanderia': [
+{name:'Máquina de lavar', w:500, h:0, m:0, q:0},
+{name:'Secadora', w:2000, h:0, m:0, q:0},
+{name:'Ferro de passar', w:1200, h:0, m:0, q:0}
+]
+};
+
+// ============================================
+// ELEMENTOS DO DOM
+// ============================================
+const roomBtns = document.querySelectorAll('.room-btn');
+const roomTitle = document.getElementById('roomTitle');
+const presetsList = document.getElementById('presetsList');
+const tbody = document.getElementById('tbody');
+const rowTemplate = document.getElementById('rowTemplate');
+const tarifaInput = document.getElementById('tarifa');
+const consumoTotalEl = document.getElementById('consumoTotal');
+const custoTotalEl = document.getElementById('custoTotal');
+const qtdAparelhosEl = document.getElementById('qtdAparelhos');
+const horasMediaEl = document.getElementById('horasMedia');
+const btnAddManual = document.getElementById('btnAddManual');
+const btnClearRoom = document.getElementById('btnClearRoom');
+const btnSaveRoom = document.getElementById('btnSaveRoom');
+const btnExportCsv = document.getElementById('btnExportCsv');
+const btnToggleGraph = document.getElementById('btnToggleGraph');
+const gerarPDFBtn = document.getElementById('gerarPDF');
+const chartTitleEl = document.getElementById('chartTitle');
+const chartBarTitleEl = document.getElementById('chartBarTitle');
+const graficoCanvas = document.getElementById('graficoGeral');
+const graficoBarrasCanvas = document.getElementById('graficoBarras');
+
+// ============================================
+// VARIÁVEIS GLOBAIS
+// ============================================
+let currentRoom = localStorage.getItem('sim_selectedRoom') || 'Sala';
+let graphMode = localStorage.getItem('sim_graphMode') || 'kwh';
+let chartInstance = null;
+let chartBarInstance = null;
+let chartRelatorioPizzaInstance = null;
+let chartRelatorioBarrasInstance = null;
+// ============================================
+// FUNÇÕES AUXILIARES
+// ============================================
+const money = v => Number(v).toLocaleString('pt-BR', {style:'currency', currency:'BRL'});
+function formatNumberBR(x) { return Number(x).toFixed(2).replace('.', ','); }
+
+// Sistema de Toast (notificações)
+function mostrarToast(mensagem, tipo = 'success') {
+  const toast = document.createElement('div');
+  const cores = {
+    success: 'bg-green-500',
+    error: 'bg-red-500',
+    info: 'bg-blue-500',
+    warning: 'bg-amber-500'
+  };
+  toast.className = `fixed top-20 right-6 ${cores[tipo]} text-white px-6 py-3 rounded-lg shadow-2xl z-[9999] animate-slide-in`;
+  toast.innerHTML = `<div class="flex items-center gap-3"><span class="text-xl">${tipo === 'success' ? '✅' : tipo === 'error' ? '❌' : tipo === 'warning' ? '⚠️' : 'ℹ️'}</span><span class="font-semibold">${mensagem}</span></div>`;
+  document.body.appendChild(toast);
+  setTimeout(() => {
+    toast.style.opacity = '0';
+    toast.style.transform = 'translateX(400px)';
+    setTimeout(() => toast.remove(), 300);
+  }, 3000);
+}
+
+// Modal genérico
+function criarModal(titulo, conteudoHTML) {
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  overlay.innerHTML = `
+    <div class="modal-content">
+      <div class="flex items-center justify-between mb-6">
+        <h3 class="text-2xl font-bold text-amber-400">${titulo}</h3>
+        <button class="btn-modal-close text-3xl text-slate-400 hover:text-white transition">&times;</button>
+      </div>
+      <div class="modal-body">
+        ${conteudoHTML}
+      </div>
+    </div>
+  `;
+  
+  document.body.appendChild(overlay);
+  
+  const closeBtn = overlay.querySelector('.btn-modal-close');
+  closeBtn.addEventListener('click', () => overlay.remove());
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) overlay.remove();
+  });
+  
+  return overlay;
+}
+
+// ============================================
+// SISTEMA DE METAS EM REAIS
+// ============================================
+function mostrarDefinirMeta() {
+  const allRooms = getAllRoomsData();
+  const tarifa = Number(tarifaInput.value || 0);
+  const custoAtual = allRooms.reduce((sum, room) => sum + (room.totalKwh * tarifa), 0);
+  const metaAtual = localStorage.getItem('sim_meta_reais') || '';
+  
+  const html = `
+    <div class="space-y-4">
+      <div class="p-4 bg-blue-900/20 border border-blue-500/30 rounded-lg">
+        <div class="text-sm text-slate-300 mb-1">Custo Atual</div>
+        <div class="text-2xl font-bold text-blue-400">${money(custoAtual)}/mês</div>
+      </div>
+      
+      <div>
+        <label class="block text-sm font-semibold text-slate-300 mb-2">Defina sua meta de custo mensal (R$):</label>
+        <input type="number" id="inputMeta" value="${metaAtual}" placeholder="Ex: 300.00" class="w-full editable" step="10" min="0">
+        <p class="text-xs text-slate-400 mt-2">💡 Dica: Uma redução de 15-20% já é um ótimo resultado!</p>
+        <p class="text-xs text-slate-500 mt-1">Tarifa atual: R$ ${tarifa.toFixed(3)}/kWh</p>
+      </div>
+      
+      <button id="btnSalvarMeta" class="btn-small btn-gradient-emerald w-full">
+        🎯 Salvar Meta
+      </button>
+    </div>
+  `;
+  
+  const modal = criarModal('🎯 Definir Meta de Custo Mensal', html);
+  
+  document.getElementById('btnSalvarMeta').addEventListener('click', () => {
+    const meta = parseFloat(document.getElementById('inputMeta').value) || 0;
+    if (meta > 0) {
+      localStorage.setItem('sim_meta_reais', meta);
+      mostrarToast('Meta definida com sucesso!', 'success');
+      atualizarMeta();
+      atualizarMetaCalc();
+      modal.remove();
+    } else {
+      mostrarToast('Por favor, insira um valor válido', 'error');
+    }
+  });
+}
+
+// Atualizar exibição da meta (no relatório - versão extensa)
+function atualizarMeta() {
+  const meta = parseFloat(localStorage.getItem('sim_meta_reais') || 0);
+  const container = document.getElementById('metaContainer');
+  
+  if (meta <= 0) {
+    container.style.display = 'none';
+    return;
+  }
+  
+  const allRooms = getAllRoomsData();
+  const tarifa = Number(tarifaInput.value || 0);
+  const custoAtual = allRooms.reduce((sum, room) => sum + (room.totalKwh * tarifa), 0);
+  const progresso = Math.min(100, ((meta - custoAtual) / meta * 100));
+  const cor = custoAtual <= meta ? '' : 'danger';
+  
+  container.style.display = 'block';
+  container.innerHTML = `
+    <div class="glass p-6 rounded-2xl card-hover">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-bold text-amber-400 flex items-center gap-2">
+          🎯 Sua Meta de Custo Mensal
+        </h3>
+        <button id="btnEditarMeta" class="btn-small bg-slate-700 hover:bg-slate-600 text-xs">
+          ✏️ Editar Meta
+        </button>
+      </div>
+      
+      <div class="grid md:grid-cols-3 gap-4 mb-4">
+        <div class="text-center">
+          <div class="text-sm text-slate-400 mb-1">Meta</div>
+          <div class="text-xl font-bold text-blue-400">${money(meta)}</div>
+        </div>
+        <div class="text-center">
+          <div class="text-sm text-slate-400 mb-1">Atual</div>
+          <div class="text-xl font-bold ${custoAtual <= meta ? 'text-green-400' : 'text-red-400'}">${money(custoAtual)}</div>
+        </div>
+        <div class="text-center">
+          <div class="text-sm text-slate-400 mb-1">Diferença</div>
+          <div class="text-xl font-bold ${custoAtual <= meta ? 'text-green-400' : 'text-red-400'}">
+            ${custoAtual <= meta ? money(meta - custoAtual) : '+' + money(custoAtual - meta)}
+          </div>
+        </div>
+      </div>
+      
+      <div class="progress-bar mb-2">
+        <div class="progress-fill ${cor}" style="width: ${custoAtual <= meta ? progresso : 100}%"></div>
+      </div>
+      
+      <div class="text-center text-sm ${custoAtual <= meta ? 'text-green-400' : 'text-red-400'} font-semibold">
+        ${custoAtual <= meta ? '✅ Parabéns! Você está dentro da meta!' : '⚠️ Você está acima da meta. Revise seu consumo!'}
+      </div>
+      
+      <div class="mt-3 text-xs text-slate-400 text-center">
+        Tarifa: R$ ${tarifa.toFixed(3)}/kWh | Consumo: ${allRooms.reduce((s, r) => s + r.totalKwh, 0).toFixed(2)} kWh/mês
+      </div>
+    </div>
+  `;
+  
+  document.getElementById('btnEditarMeta').addEventListener('click', mostrarDefinirMeta);
+}
+
+// Atualizar exibição da meta (na calculadora - versão compacta)
+function atualizarMetaCalc() {
+  const meta = parseFloat(localStorage.getItem('sim_meta_reais') || 0);
+  const container = document.getElementById('metaContainerCalc');
+  
+  if (meta <= 0) {
+    container.style.display = 'none';
+    return;
+  }
+  
+  const allRooms = getAllRoomsData();
+  const tarifa = Number(tarifaInput.value || 0);
+  const custoAtual = allRooms.reduce((sum, room) => sum + (room.totalKwh * tarifa), 0);
+  const progresso = Math.min(100, ((meta - custoAtual) / meta * 100));
+  const cor = custoAtual <= meta ? '' : 'danger';
+  
+  container.style.display = 'block';
+  container.innerHTML = `
+    <div class="glass p-6 rounded-2xl card-hover">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-bold text-amber-400 flex items-center gap-2">
+          🎯 Sua Meta de Custo Mensal
+        </h3>
+        <button id="btnEditarMetaCalc" class="btn-small bg-slate-700 hover:bg-slate-600 text-xs">
+          ✏️ Editar Meta
+        </button>
+      </div>
+      
+      <div class="grid md:grid-cols-3 gap-4 mb-4">
+        <div class="text-center">
+          <div class="text-sm text-slate-400 mb-1">Meta</div>
+          <div class="text-xl font-bold text-blue-400">${money(meta)}</div>
+        </div>
+        <div class="text-center">
+          <div class="text-sm text-slate-400 mb-1">Atual</div>
+          <div class="text-xl font-bold ${custoAtual <= meta ? 'text-green-400' : 'text-red-400'}">${money(custoAtual)}</div>
+        </div>
+        <div class="text-center">
+          <div class="text-sm text-slate-400 mb-1">Diferença</div>
+          <div class="text-xl font-bold ${custoAtual <= meta ? 'text-green-400' : 'text-red-400'}">
+            ${custoAtual <= meta ? money(meta - custoAtual) : '+' + money(custoAtual - meta)}
+          </div>
+        </div>
+      </div>
+      
+      <div class="progress-bar mb-2">
+        <div class="progress-fill ${cor}" style="width: ${custoAtual <= meta ? progresso : 100}%"></div>
+      </div>
+      
+      <div class="text-center text-sm ${custoAtual <= meta ? 'text-green-400' : 'text-red-400'} font-semibold">
+        ${custoAtual <= meta ? '✅ Você está dentro da meta!' : '⚠️ Acima da meta'}
+      </div>
+      
+      <div class="mt-3 text-xs text-slate-400 text-center">
+        Tarifa: R$ ${tarifa.toFixed(3)}/kWh | Consumo: ${allRooms.reduce((s, r) => s + r.totalKwh, 0).toFixed(2)} kWh/mês
+      </div>
+    </div>
+  `;
+  
+  document.getElementById('btnEditarMetaCalc').addEventListener('click', mostrarDefinirMeta);
+}
+
+// ============================================
+// SISTEMA DE HISTÓRICO
+// ============================================
+function mostrarHistorico() {
+  const historico = JSON.parse(localStorage.getItem('sim_historico') || '[]');
+  
+  let html = `
+    <div class="space-y-4">
+      <div class="flex items-center justify-between">
+        <p class="text-slate-300 text-sm">
+          Salve snapshots mensais para acompanhar a evolução do seu custo ao longo do tempo.
+        </p>
+        <button id="btnSalvarSnapshot" class="btn-small btn-gradient-emerald">
+          📸 Salvar Consumo
+        </button>
+      </div>
+  `;
+  
+  if (historico.length === 0) {
+    html += `
+      <div class="p-8 text-center text-slate-400">
+        <div class="text-4xl mb-3">📅</div>
+        <p>Nenhum histórico salvo ainda.</p>
+        <p class="text-sm mt-2">Comece salvando um snapshot do custo atual!</p>
+      </div>
+    `;
+  } else {
+    html += '<div class="space-y-3">';
+    
+    historico.slice().reverse().forEach((snapshot, index) => {
+      const allRooms = Object.values(JSON.parse(snapshot.rooms || '{}'));
+      const consumoTotal = allRooms.reduce((sum, room) => {
+        return sum + room.reduce((s, r) => s + r.kwh, 0);
+      }, 0);
+      const custoTotal = consumoTotal * snapshot.tarifa;
+      
+      html += `
+        <div class="p-4 bg-slate-800/40 rounded-lg hover:bg-slate-800/60 transition">
+          <div class="flex items-center justify-between mb-2">
+            <div class="font-semibold text-amber-400">${new Date(snapshot.data).toLocaleDateString('pt-BR', {year: 'numeric', month: 'long'})}</div>
+            <button class="btn-delete-snapshot btn-small btn-gradient-rose text-xs" data-index="${historico.length - 1 - index}">
+              🗑️
+            </button>
+          </div>
+          <div class="grid grid-cols-3 gap-3 text-sm">
+            <div>
+              <div class="text-slate-400 text-xs">Consumo</div>
+              <div class="font-semibold text-green-400">${consumoTotal.toFixed(2)} kWh</div>
+            </div>
+            <div>
+              <div class="text-slate-400 text-xs">Custo</div>
+              <div class="font-semibold text-amber-400">${money(custoTotal)}</div>
+            </div>
+            <div>
+              <div class="text-slate-400 text-xs">Tarifa</div>
+              <div class="font-semibold text-blue-400">R$ ${snapshot.tarifa.toFixed(3)}</div>
+            </div>
+          </div>
+        </div>
+      `;
+    });
+    
+    html += '</div>';
+    
+    // Análise de tendência
+    if (historico.length >= 2) {
+      const ultimo = historico[historico.length - 1];
+      const penultimo = historico[historico.length - 2];
+      
+      const consumoUltimo = Object.values(JSON.parse(ultimo.rooms || '{}')).reduce((sum, room) => {
+        return sum + room.reduce((s, r) => s + r.kwh, 0);
+      }, 0);
+      
+      const consumoPenultimo = Object.values(JSON.parse(penultimo.rooms || '{}')).reduce((sum, room) => {
+        return sum + room.reduce((s, r) => s + r.kwh, 0);
+      }, 0);
+      
+      const custoUltimo = consumoUltimo * ultimo.tarifa;
+      const custoPenultimo = consumoPenultimo * penultimo.tarifa;
+      
+      const diferenca = custoUltimo - custoPenultimo;
+      const percentual = ((diferenca / custoPenultimo) * 100).toFixed(1);
+      
+      html += `
+        <div class="p-4 ${diferenca <= 0 ? 'bg-green-900/20 border-green-500/30' : 'bg-red-900/20 border-red-500/30'} border rounded-lg">
+          <h4 class="font-semibold ${diferenca <= 0 ? 'text-green-400' : 'text-red-400'} mb-2">
+            📈 Tendência (últimos 2 meses)
+          </h4>
+          <p class="text-slate-300 text-sm">
+            ${diferenca <= 0 ? '✅ Seu custo reduziu' : '⚠️ Seu custo aumentou'} 
+            ${money(Math.abs(diferenca))} (${Math.abs(percentual)}%)
+          </p>
+        </div>
+      `;
+    }
+  }
+  
+  html += '</div>';
+  
+  const modal = criarModal('📅 Histórico Mensal de Custos', html);
+  
+  // Salvar snapshot
+  const btnSalvarSnapshot = document.getElementById('btnSalvarSnapshot');
+  if (btnSalvarSnapshot) {
+    btnSalvarSnapshot.addEventListener('click', () => {
+      const historico = JSON.parse(localStorage.getItem('sim_historico') || '[]');
+      const snapshot = {
+        data: new Date().toISOString(),
+        rooms: localStorage.getItem('sim_rooms') || '{}',
+        tarifa: Number(tarifaInput.value)
+      };
+      
+      historico.push(snapshot);
+      localStorage.setItem('sim_historico', JSON.stringify(historico));
+      mostrarToast('Histórico salvo com sucesso!', 'success');
+      modal.remove();
+    });
+  }
+  
+  // Deletar snapshots
+  document.querySelectorAll('.btn-delete-snapshot').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const index = parseInt(btn.dataset.index);
+      if (confirm('Deseja remover este snapshot?')) {
+        const historico = JSON.parse(localStorage.getItem('sim_historico') || '[]');
+        historico.splice(index, 1);
+        localStorage.setItem('sim_historico', JSON.stringify(historico));
+        mostrarToast('Snapshot removido', 'info');
+        modal.remove();
+        mostrarHistorico();
+      }
+    });
+  });
+}
+
+// ============================================
+// FUNÇÕES DE MANIPULAÇÃO DE LINHAS
+// ============================================
+function addRow(name='', potencia=60, qtd=1, horas=1, minutos=0) {
+  const frag = rowTemplate.content.cloneNode(true);
+  const tr = frag.querySelector('tr');
+  tr.querySelector('.nome').value = name;
+  tr.querySelector('.potencia').value = potencia;
+  tr.querySelector('.qtd').value = qtd;
+  tr.querySelector('.horas').value = horas;
+  tr.querySelector('.minutos').value = minutos;
+  tr.querySelector('.kwh').textContent = calcKwhForInputs(tr);
+  tr.querySelector('.remover').addEventListener('click', () => {
+    tr.remove();
+    updateAll();
+  });
+  ['nome','potencia','qtd','horas','minutos'].forEach(cls => {
+    tr.querySelector('.'+cls).addEventListener('input', () => {
+      tr.querySelector('.kwh').textContent = calcKwhForInputs(tr);
+      updateAll();
+    });
+  });
+  tbody.appendChild(tr);
+  updateAll();
+}
+
+function calcKwhForInputs(tr) {
+  const pot = Number(tr.querySelector('.potencia').value || 0);
+  const qtd = Number(tr.querySelector('.qtd').value || 0);
+  const horas = Number(tr.querySelector('.horas').value || 0);
+  const minutos = Number(tr.querySelector('.minutos').value || 0);
+  const horasTotais = horas + (minutos / 60);
+  return formatNumberBR((pot * horasTotais * 30 * qtd) / 1000);
+}
+
+function gatherRows() {
+  const rows = [];
+  tbody.querySelectorAll('tr').forEach(tr => {
+    const nome = tr.querySelector('.nome').value || '–';
+    const potencia = Number(tr.querySelector('.potencia').value || 0);
+    const qtd = Number(tr.querySelector('.qtd').value || 0);
+    const horas = Number(tr.querySelector('.horas').value || 0);
+    const minutos = Number(tr.querySelector('.minutos').value || 0);
+    const horasTotais = horas + (minutos / 60);
+    const kwh = (potencia * horasTotais * 30 * qtd) / 1000;
+    rows.push({nome, potencia, qtd, horas, minutos, kwh});
+  });
+  return rows;
+}
+
+// ============================================
+// FUNÇÕES DE ARMAZENAMENTO
+// ============================================
+function saveRoom(room) {
+  const all = JSON.parse(localStorage.getItem('sim_rooms') || '{}');
+  all[room] = gatherRows();
+  localStorage.setItem('sim_rooms', JSON.stringify(all));
+}
+
+function loadRoom(room) {
+  const all = JSON.parse(localStorage.getItem('sim_rooms') || '{}');
+  return all[room] || null;
+}
+
+// ============================================
+// FUNÇÕES DE INTERFACE
+// ============================================
+function renderPresets(room) {
+  presetsList.innerHTML = '';
+  (PRESETS[room] || []).forEach(p => {
+    const div = document.createElement('div');
+    div.className = 'preset-item flex items-center justify-between text-sm';
+    div.innerHTML = `<span class="text-slate-300"><strong>${p.name}</strong> – ${p.w}W</span><button class="btn-small bg-slate-700 hover:bg-slate-600 import-preset">➕ Importar</button>`;
+    presetsList.appendChild(div);
+    div.querySelector('.import-preset').addEventListener('click', () => addRow(p.name, p.w, p.q||1, p.h||1, p.m||0));
+  });
+}
+
+function switchRoom(room) {
+  saveRoom(currentRoom);
+  currentRoom = room;
+  localStorage.setItem('sim_selectedRoom', currentRoom);
+  roomBtns.forEach(b => {
+    b.classList.remove('bg-amber-400', 'text-slate-900');
+    b.classList.add('bg-slate-700');
+    if(b.dataset.room === room) {
+      b.classList.remove('bg-slate-700');
+      b.classList.add('bg-amber-400', 'text-slate-900');
+    }
+  });
+  roomTitle.textContent = room;
+  renderPresets(room);
+  tbody.innerHTML = '';
+  const saved = loadRoom(room);
+  if(saved && saved.length) {
+    saved.forEach(r => addRow(r.nome, r.potencia, r.qtd, r.horas, r.minutos||0));
+  } else {
+    (PRESETS[room] || []).forEach(d => addRow(d.name, d.w, d.q||1, d.h||1, d.m||0));
+  }
+  updateAll();
+}
+
+function updateSummary() {
+  const rows = gatherRows();
+  const totalKwh = rows.reduce((s, r) => s + r.kwh, 0);
+  const tarifa = Number(tarifaInput.value || 0);
+  const totalReais = totalKwh * tarifa;
+  const mediaHoras = (rows.length ? rows.reduce((s, r) => s + (r.horas + (r.minutos/60)), 0) / rows.length : 0).toFixed(1);
+  consumoTotalEl.textContent = totalKwh.toFixed(2).replace('.', ',') + ' kWh';
+  custoTotalEl.textContent = money(totalReais);
+  qtdAparelhosEl.textContent = rows.length;
+  horasMediaEl.textContent = mediaHoras;
+  saveRoom(currentRoom);
+}
+
+function updateCharts() {
+  const rows = gatherRows();
+  const labels = rows.map(r => r.nome);
+  const tarifa = Number(tarifaInput.value || 0);
+  const data = rows.map(r => graphMode === 'kwh' ? Number(r.kwh.toFixed(2)) : Number((r.kwh * tarifa).toFixed(2)));
+
+  chartTitleEl.textContent = graphMode === 'kwh' ? 'Gráfico de Pizza (kWh/mês)' : 'Gráfico de Pizza (R$/mês)';
+  btnToggleGraph.innerHTML = graphMode === 'kwh' ? '📊 Modo: kWh' : '💰 Modo: R$';
+  
+  if(chartInstance) { chartInstance.destroy(); chartInstance = null; }
+  
+  if(labels.length) {
+    chartInstance = new Chart(graficoCanvas.getContext('2d'), {
+      type: 'pie',
+      data: {
+        labels,
+        datasets: [{
+          data,
+          backgroundColor: labels.map((_, i) => `hsl(${(i*50)%360} 70% 50%)`),
+          borderColor: '#0b1220',
+          borderWidth: 2
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { 
+            position: 'right', 
+            labels: { 
+              color: '#ffffff',
+              boxWidth: 16, 
+              padding: 10, 
+              font: {size: 13, family: 'Inter'}
+            }
+          },
+          tooltip: {
+            callbacks: {
+              label: function(c) {
+                const val = c.parsed;
+                if(graphMode === 'kwh') return `${c.label}: ${Number(val).toFixed(2).replace('.', ',')} kWh`;
+                return `${c.label}: ${money(val)}`;
+              }
+            }
+          }
+        }
+      }
+    });
+  } else {
+    const ctx = graficoCanvas.getContext('2d');
+    ctx.clearRect(0, 0, graficoCanvas.width, graficoCanvas.height);
+  }
+
+  chartBarTitleEl.textContent = graphMode === 'kwh' ? 'Gráfico de Barras (kWh/mês)' : 'Gráfico de Barras (R$/mês)';
+  
+  if(chartBarInstance) { chartBarInstance.destroy(); chartBarInstance = null; }
+  
+  if(labels.length) {
+    chartBarInstance = new Chart(graficoBarrasCanvas.getContext('2d'), {
+      type: 'bar',
+      data: {
+        labels,
+        datasets: [{
+          label: graphMode === 'kwh' ? 'kWh/mês' : 'R$/mês',
+          data,
+          backgroundColor: labels.map((_, i) => `hsl(${(i*50)%360} 70% 50%)`),
+          borderRadius: 8
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: {
+            display: false,
+            labels: { color: '#ffffff', font: {size: 12} }
+          }
+        },
+        scales: {
+          y: {
+            beginAtZero: true, 
+            ticks: { color: '#ffffff' },
+            grid: {color: 'rgba(255,255,255,0.1)'}
+          },
+          x: {
+            ticks: { color: '#ffffff' },
+            grid: {display: false}
+          }
+        }
+      }
+    });
+  } else {
+    const ctx = graficoBarrasCanvas.getContext('2d');
+    ctx.clearRect(0, 0, graficoBarrasCanvas.width, graficoBarrasCanvas.height);
+  }
+}
+
+function updateAll() {
+  tbody.querySelectorAll('tr').forEach(tr => tr.querySelector('.kwh').textContent = calcKwhForInputs(tr));
+  updateSummary();
+  updateCharts();
+  atualizarMeta();
+  atualizarMetaCalc();
+}
+
+function getAllRoomsData() {
+  const rooms = ['Sala', 'Quarto', 'Cozinha', 'Banheiro', 'Lavanderia'];
+  const data = [];
+  rooms.forEach(room => {
+    const saved = loadRoom(room);
+    if(saved && saved.length) {
+      const totalKwh = saved.reduce((s, r) => s + r.kwh, 0);
+      data.push({room, rows: saved, totalKwh, count: saved.length});
+    } else {
+      data.push({room, rows: [], totalKwh: 0, count: 0});
+    }
+  });
+  return data;
+}
+
+function updateRelatorio() {
+  const allRooms = getAllRoomsData();
+  const tarifa = Number(tarifaInput.value || 0);
+  const totalKwhCasa = allRooms.reduce((s, d) => s + d.totalKwh, 0);
+  const totalCustoCasa = totalKwhCasa * tarifa;
+  const totalAparelhosCasa = allRooms.reduce((s, d) => s + d.count, 0);
+
+  document.getElementById('relatorioConsumoTotal').textContent = totalKwhCasa.toFixed(2).replace('.', ',') + ' kWh';
+  document.getElementById('relatorioCustoTotal').textContent = money(totalCustoCasa);
+  document.getElementById('relatorioComodos').textContent = '5';
+  document.getElementById('relatorioAparelhos').textContent = totalAparelhosCasa;
+
+  const tbodyRel = document.getElementById('tbodyRelatorio');
+  tbodyRel.innerHTML = '';
+  allRooms.forEach(data => {
+    const custo = data.totalKwh * tarifa;
+    const perc = totalKwhCasa > 0 ? (data.totalKwh / totalKwhCasa * 100).toFixed(1) : 0;
+    const tr = document.createElement('tr');
+    tr.className = 'border-t border-slate-700/30';
+    tr.innerHTML = `
+      <td class="py-3 px-4 font-semibold">${data.room}</td>
+      <td class="py-3 px-4 text-right text-green-400 font-bold">${data.totalKwh.toFixed(2).replace('.', ',')} kWh</td>
+      <td class="py-3 px-4 text-right text-amber-400 font-bold">${money(custo)}</td>
+      <td class="py-3 px-4 text-right text-blue-400">${perc}%</td>
+      <td class="py-3 px-4 text-center">${data.count}</td>
+    `;
+    tbodyRel.appendChild(tr);
+  });
+
+  const labelsRoom = allRooms.map(d => d.room);
+  const dataKwh = allRooms.map(d => Number(d.totalKwh.toFixed(2)));
+  const colors = ['#f59e0b', '#3b82f6', '#10b981', '#8b5cf6', '#ec4899'];
+
+  const canvasPizza = document.getElementById('graficoRelatorioPizza');
+  const canvasBarras = document.getElementById('graficoRelatorioBarras');
+
+  if(chartRelatorioPizzaInstance) { chartRelatorioPizzaInstance.destroy(); }
+  chartRelatorioPizzaInstance = new Chart(canvasPizza.getContext('2d'), {
+    type: 'pie',
+    data: { labels: labelsRoom, datasets: [{ data: dataKwh, backgroundColor: colors, borderColor: '#0b1220', borderWidth: 2 }]},
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { 
+          position: 'bottom', 
+          labels: { 
+            color: '#ffffff',
+            font: {size: 12, family: 'Inter'}, 
+            padding: 12 
+          }
+        },
+        tooltip: { callbacks: { label: c => `${c.label}: ${Number(c.parsed).toFixed(2).replace('.', ',')} kWh` }}
+      }
+    }
+  });
+
+  if(chartRelatorioBarrasInstance) { chartRelatorioBarrasInstance.destroy(); }
+  chartRelatorioBarrasInstance = new Chart(canvasBarras.getContext('2d'), {
+    type: 'bar',
+    data: { labels: labelsRoom, datasets: [{ label: 'Consumo (kWh/mês)', data: dataKwh, backgroundColor: colors, borderRadius: 8 }]},
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          display: true,
+          labels: { color: '#ffffff', font: {size: 12} }
+        }
+      },
+      scales: {
+        y: { 
+          beginAtZero: true, 
+          grid: {color: 'rgba(255,255,255,0.1)'}, 
+          ticks: {color: '#ffffff', font: {size: 11}}
+        },
+        x: { 
+          grid: {display: false}, 
+          ticks: {color: '#ffffff', font: {size: 11}}
+        }
+      }
+    }
+  });
+
+  const allAparelhos = [];
+  allRooms.forEach(roomData => {
+    roomData.rows.forEach(row => {
+      allAparelhos.push({
+        nome: row.nome, room: roomData.room, potencia: row.potencia,
+        horas: row.horas, minutos: row.minutos, kwh: row.kwh, custo: row.kwh * tarifa
+      });
+    });
+  });
+  allAparelhos.sort((a, b) => b.kwh - a.kwh);
+  const top10 = allAparelhos.slice(0, 10);
+
+  const tbodyTop10 = document.getElementById('tbodyTop10');
+  tbodyTop10.innerHTML = '';
+  top10.forEach((ap, i) => {
+    const horasTotais = (ap.horas + (ap.minutos / 60)).toFixed(1);
+    const tr = document.createElement('tr');
+    tr.className = 'border-t border-slate-700/30';
+    tr.innerHTML = `
+      <td class="py-3 px-4 font-bold text-amber-400 text-center">${i+1}º</td>
+      <td class="py-3 px-4">${ap.nome}</td>
+      <td class="py-3 px-4">${ap.room}</td>
+      <td class="py-3 px-4 text-right font-semibold">${ap.potencia}W</td>
+      <td class="py-3 px-4 text-right">${horasTotais}h</td>
+      <td class="py-3 px-4 text-right text-green-400 font-semibold">${ap.kwh.toFixed(2).replace('.', ',')} kWh</td>
+      <td class="py-3 px-4 text-right text-amber-400 font-semibold">${money(ap.custo)}</td>
+    `;
+    tbodyTop10.appendChild(tr);
+  });
+  
+  atualizarMeta();
+}
+
+// ============================================
+// EVENT LISTENERS
+// ============================================
+roomBtns.forEach(b => b.addEventListener('click', () => switchRoom(b.dataset.room)));
+btnAddManual.addEventListener('click', () => addRow('', 60, 1, 1, 0));
+btnClearRoom.addEventListener('click', () => {
+  if(confirm('Limpar todos os aparelhos neste ambiente?')) {
+    tbody.innerHTML = '';
+    updateAll();
+    mostrarToast('Ambiente limpo', 'info');
+  }
+});
+btnSaveRoom.addEventListener('click', () => {
+  saveRoom(currentRoom);
+  mostrarToast('Ambiente salvo localmente', 'success');
+});
+btnExportCsv.addEventListener('click', () => {
+  if(typeof exportCSV === 'function') {
+    exportCSV(currentRoom, gatherRows, tarifaInput);
+  } else {
+    alert('⚠️ Não foi possível baixar a planilha!!!');
+  }
+});
+gerarPDFBtn.addEventListener('click', () => {
+  if(typeof gerarPDFExecutivo === 'function') {
+    gerarPDFExecutivo(saveRoom, currentRoom, getAllRoomsData, tarifaInput);
+  } else {
+    alert('⚠️ Não foi possível baixar o PDF!!!');
+  }
+});
+tarifaInput.addEventListener('input', () => { updateAll(); updateRelatorio(); });
+btnToggleGraph.addEventListener('click', () => {
+  graphMode = (graphMode === 'kwh' ? 'reais' : 'kwh');
+  localStorage.setItem('sim_graphMode', graphMode);
+  updateCharts();
+});
+
+document.getElementById('btnDefinirMeta').addEventListener('click', mostrarDefinirMeta);
+
+document.getElementById('btnVerRelatorio').addEventListener('click', () => {
+  saveRoom(currentRoom);
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  document.getElementById('relatorio').classList.add('active');
+  updateRelatorio();
+  atualizarMeta();
+});
+
+document.getElementById('btnVoltarCalc').addEventListener('click', () => {
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  document.getElementById('calculadora').classList.add('active');
+});
+
+document.getElementById('btnGerarPDFRelatorio').addEventListener('click', () => {
+  if(typeof gerarPDFExecutivo === 'function') {
+    gerarPDFExecutivo(saveRoom, currentRoom, getAllRoomsData, tarifaInput);
+  } else {
+    alert('⚠️ Não foi possível baixar o PDF!!!');
+  }
+});
+
+document.getElementById('btnExportRelatorioCSV').addEventListener('click', () => {
+  if(typeof exportRelatorioCSV === 'function') {
+    exportRelatorioCSV(getAllRoomsData, tarifaInput);
+  } else {
+    alert('⚠️ Não foi possível baixar a planilha!!!!');
+  }
+});
+
+// EVENT LISTENERS - META E HISTÓRICO
+const btnHistoricoRel = document.getElementById('btnHistorico');
+const btnHistoricoNav = document.getElementById('btnHistoricoNav');
+if (btnHistoricoRel) btnHistoricoRel.addEventListener('click', mostrarHistorico);
+if (btnHistoricoNav) btnHistoricoNav.addEventListener('click', mostrarHistorico);
+
+// ============================================
+// INICIALIZAÇÃO
+// ============================================
+(function init() {
+  roomBtns.forEach(b => {
+    if(b.dataset.room === currentRoom) {
+      b.classList.add('bg-amber-400', 'text-slate-900');
+      b.classList.remove('bg-slate-700');
+    }
+  });
+  renderPresets(currentRoom);
+  tbody.innerHTML = '';
+  const saved = loadRoom(currentRoom);
+  if(saved && saved.length) {
+    saved.forEach(r => addRow(r.nome, r.potencia, r.qtd, r.horas, r.minutos||0));
+  } else {
+    (PRESETS[currentRoom] || []).forEach(d => addRow(d.name, d.w, d.q||1, d.h||1, d.m||0));
+  }
+  if(graphMode !== 'kwh' && graphMode !== 'reais') graphMode = 'kwh';
+  btnToggleGraph.innerHTML = (graphMode === 'kwh') ? '📊 Modo: kWh' : '💰 Modo: R$';
+  updateAll();
+  updateRelatorio();
+  atualizarMeta();
+  atualizarMetaCalc();
+  
+  // Mostrar dica de boas-vindas
+  setTimeout(() => {
+    const primeiraVez = !localStorage.getItem('sim_bemvindo');
+    if (primeiraVez) {
+      mostrarToast('Bem-vindo ao Simulador 2.0! Configure sua meta de custo mensal 🎯', 'info');
+      localStorage.setItem('sim_bemvindo', 'true');
+    }
+  }, 1000);
+})();
+</script>
+</body>
+</html>
